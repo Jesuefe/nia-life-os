@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../config.dart';
 import '../services/device_bridge.dart';
 import '../services/settings.dart';
 import '../theme.dart';
@@ -156,7 +157,7 @@ class _AiStep extends StatelessWidget {
               style: TextStyle(fontFamily: 'serif', fontSize: 28, fontWeight: FontWeight.bold, color: NiaColors.ink)),
           SizedBox(height: 8),
           Text(
-              'Nia cloud works out of the box. If it\'s slow, paste a free Groq key (console.groq.com) or a Gemini key (aistudio.google.com).',
+              'Groq is free and works out of the box. Switch to Claude anytime by pasting a Claude API key.',
               style: TextStyle(color: Colors.black54)),
           SizedBox(height: 16),
           AiProviderPicker(),
@@ -183,12 +184,17 @@ class _AiProviderPickerState extends State<AiProviderPicker> {
       children: [
         SegmentedButton<AiProvider>(
           segments: const [
-            ButtonSegment(value: AiProvider.niaCloud, label: Text('Nia cloud')),
-            ButtonSegment(value: AiProvider.groq, label: Text('Groq key')),
-            ButtonSegment(value: AiProvider.gemini, label: Text('Gemini key')),
+            ButtonSegment(value: AiProvider.niaCloud, label: Text('Cloud')),
+            ButtonSegment(value: AiProvider.groq, label: Text('Groq')),
+            ButtonSegment(value: AiProvider.gemini, label: Text('Gemini')),
+            ButtonSegment(value: AiProvider.claude, label: Text('Claude')),
           ],
+          showSelectedIcon: false,
           selected: {p},
-          onSelectionChanged: (s) => setState(() => NiaSettings.provider = s.first),
+          onSelectionChanged: (s) => setState(() {
+            NiaSettings.provider = s.first;
+            _key.text = NiaSettings.apiKey;
+          }),
         ),
         if (p != AiProvider.niaCloud) ...[
           const SizedBox(height: 14),
@@ -197,7 +203,11 @@ class _AiProviderPickerState extends State<AiProviderPicker> {
             obscureText: true,
             onChanged: (v) => NiaSettings.apiKey = v,
             decoration: InputDecoration(
-              labelText: p == AiProvider.groq ? 'Groq API key (gsk_…)' : 'Gemini API key (AIza…)',
+              labelText: switch (p) {
+                AiProvider.groq => kBuiltInGroqKey.isEmpty ? 'Groq API key (gsk_…)' : 'Own Groq key (optional — Nia has one built in)',
+                AiProvider.claude => 'Claude API key (sk-ant-…)',
+                _ => 'Gemini API key (AIza…)',
+              },
               filled: true,
               fillColor: Colors.white,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),

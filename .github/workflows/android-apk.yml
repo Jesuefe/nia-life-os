@@ -3,6 +3,7 @@ name: Build signed Nia APK
 # Builds the Flutter app in app/ and signs it with the Nia release keystore.
 # Repository secrets:
 #   NIA_SIGNING_PASSPHRASE     unlocks app/android/signing/nia-signing.tar.enc (release keystore + passwords)
+#   NIA_GROQ_KEY               free Groq API key built into the app (console.groq.com)
 #   GOOGLE_SERVICES_JSON       contents of google-services.json from Firebase (turns push on)
 # Repository variable (optional):
 #   NIA_API                    e.g. https://nia-api.viarnex.com
@@ -18,7 +19,7 @@ on:
       versionName:
         description: "Version name, e.g. 2.0.0"
         required: false
-        default: "2.2.0"
+        default: "2.3.0"
 
 permissions:
   contents: write
@@ -104,17 +105,20 @@ jobs:
       - name: Build APK
         env:
           NIA_KEYSTORE_FILE: nia.jks
+          NIA_GROQ_KEY: ${{ secrets.NIA_GROQ_KEY }}
         run: |
+          [ -z "$NIA_GROQ_KEY" ] && echo "::warning::NIA_GROQ_KEY is not set; users must paste an AI key in Setup."
           for attempt in 1 2 3; do
             ../scripts/ci_step.sh build flutter build apk --release \
-            --build-name="${{ inputs.versionName || '2.2.0' }}" \
+            --build-name="${{ inputs.versionName || '2.3.0' }}" \
             --build-number="${{ github.run_number }}" \
-            --dart-define=NIA_API="${{ vars.NIA_API || 'https://nia-api.viarnex.com' }}" && break
+            --dart-define=NIA_API="${{ vars.NIA_API || 'https://nia-api.viarnex.com' }}" \
+            --dart-define=NIA_GROQ_KEY="$NIA_GROQ_KEY" && break
             [ "$attempt" = 3 ] && exit 1
             echo "Build attempt $attempt failed (often a Gradle network blip); retrying in 20s"; sleep 20
           done
           mkdir -p ../out
-          cp build/app/outputs/flutter-apk/app-release.apk "../out/nia-${{ inputs.versionName || '2.2.0' }}-${{ github.run_number }}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "../out/nia-${{ inputs.versionName || '2.3.0' }}-${{ github.run_number }}.apk"
 
       - name: Verify signature
         run: |
@@ -134,8 +138,8 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: nia-v${{ inputs.versionName || '2.2.0' }}-${{ github.run_number }}
-          name: Nia ${{ inputs.versionName || '2.2.0' }} (build ${{ github.run_number }})
+          tag_name: nia-v${{ inputs.versionName || '2.3.0' }}-${{ github.run_number }}
+          name: Nia ${{ inputs.versionName || '2.3.0' }} (build ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           files: out/*.apk
           body: Nia APK built from ${{ github.sha }} (${{ steps.sign.outputs.signed == 'true' && 'release-signed' || 'test-key build' }}).

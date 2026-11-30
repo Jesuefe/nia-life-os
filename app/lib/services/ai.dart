@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../config.dart';
 import 'settings.dart';
 
 class AiMessage {
@@ -28,8 +29,15 @@ class Ai {
         return _groq(system, messages, maxTokens);
       case AiProvider.gemini:
         return _gemini(system, messages, maxTokens);
+      case AiProvider.claude:
+        return _claude(system, messages, maxTokens);
       case AiProvider.niaCloud:
-        return _cloud(system, messages, maxTokens);
+        try {
+          return await _cloud(system, messages, maxTokens);
+        } catch (e) {
+          if (kBuiltInGroqKey.isNotEmpty) return _groq(system, messages, maxTokens);
+          rethrow;
+        }
     }
   }
 
@@ -53,10 +61,11 @@ class Ai {
   }
 
   static Future<String> _groq(String system, List<AiMessage> messages, int maxTokens) async {
-    if (NiaSettings.apiKey.isEmpty) throw AiException('Add your Groq API key in Setup.');
+    final key = NiaSettings.provider == AiProvider.groq && NiaSettings.apiKey.isNotEmpty ? NiaSettings.apiKey : kBuiltInGroqKey;
+    if (key.isEmpty) throw AiException('Add your Groq API key in Setup (free at console.groq.com).');
     final res = await http
         .post(Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
-            headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ${NiaSettings.apiKey}'},
+            headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $key'},
             body: jsonEncode({
               'model': 'llama-3.3-70b-versatile',
               'max_tokens': maxTokens,
@@ -71,6 +80,27 @@ class Ai {
     final j = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode >= 300) throw AiException('Groq: ${j['error']?['message'] ?? res.statusCode}');
     return (j['choices'] as List<dynamic>)[0]['message']['content'] as String? ?? '';
+  }
+
+  static Future<String> _claude(String system, List<AiMessage> messages, int maxTokens) async {
+    if (NiaSettings.apiKey.isEmpty) throw AiException('Add your Claude API key in Setup.');
+    final res = await http
+        .post(Uri.parse('https://api.anthropic.com/v1/messages'),
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': NiaSettings.apiKey,
+              'anthropic-version': '2023-06-01',
+            },
+            body: jsonEncode({
+              'model': 'claude-haiku-5-5',
+              'max_tokens': maxTokens,
+              'system': system,
+              'messages': messages.map((m) => m.toJson()).toList(),
+            }))
+        .timeout(_timeout);
+    final j = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 300) throw AiException('Claude: ${j['error']?['message'] ?? res.statusCode}');
+    return (j['content'] as List<dynamic>).where((b) => b['type'] == 'text').map((b) => b['text']).join();
   }
 
   static Future<String> _gemini(String system, List<AiMessage> messages, int maxTokens) async {

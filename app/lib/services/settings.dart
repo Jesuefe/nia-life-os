@@ -1,6 +1,8 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum AiProvider { niaCloud, groq, gemini }
+import '../config.dart';
+
+enum AiProvider { niaCloud, groq, gemini, claude }
 
 /// User profile + preferences, stored on the phone.
 class NiaSettings {
@@ -17,11 +19,16 @@ class NiaSettings {
   static String get city => _p.getString('city') ?? '';
   static set city(String v) => _p.setString('city', v.trim());
 
-  static AiProvider get provider => AiProvider.values[(_p.getInt('provider') ?? 0).clamp(0, AiProvider.values.length - 1)];
+  static AiProvider get provider {
+    final i = _p.getInt('provider');
+    if (i == null) return kBuiltInGroqKey.isNotEmpty ? AiProvider.groq : AiProvider.niaCloud;
+    return AiProvider.values[i.clamp(0, AiProvider.values.length - 1)];
+  }
   static set provider(AiProvider v) => _p.setInt('provider', v.index);
 
-  static String get apiKey => _p.getString('apiKey') ?? '';
-  static set apiKey(String v) => _p.setString('apiKey', v.trim());
+  /// API key for the currently selected provider (each provider keeps its own).
+  static String get apiKey => _p.getString('apiKey_${provider.name}') ?? '';
+  static set apiKey(String v) => _p.setString('apiKey_${provider.name}', v.trim());
 
   static String get cloudUrl => _p.getString('cloudUrl') ?? 'https://nia-life-os.pages.dev/ai';
   static set cloudUrl(String v) => _p.setString('cloudUrl', v.trim());
