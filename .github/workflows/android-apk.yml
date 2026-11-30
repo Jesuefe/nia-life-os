@@ -49,6 +49,7 @@ jobs:
       - name: Generate platform files (keeps our own files)
         run: |
           ../scripts/ci_step.sh create flutter create --org com.viarnex --project-name nia --platforms android --no-pub .
+          rm -f test/widget_test.dart   # template test for the default counter app
           # Make sure flutter create did not replace Nia's native code
           grep -q NiaNotificationListener android/app/src/main/AndroidManifest.xml || { echo "::error::flutter create replaced AndroidManifest.xml"; exit 1; }
           grep -q configureFlutterEngine android/app/src/main/kotlin/com/viarnex/nia/MainActivity.kt || { echo "::error::flutter create replaced MainActivity.kt"; ls -R android/app/src/main; exit 1; }
