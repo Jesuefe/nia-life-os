@@ -22,7 +22,8 @@ class NiaNotificationListener : NotificationListenerService() {
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
 
         val extras = n.extras
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val title = (extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
+            ?: extras.getCharSequence(Notification.EXTRA_TITLE))?.toString().orEmpty()
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         if (title.isBlank() && text.isBlank()) return
@@ -34,6 +35,13 @@ class NiaNotificationListener : NotificationListenerService() {
             sbn.packageName
         }
 
+        val replyAction = ReplyStore.findReplyAction(n)
+        if (replyAction != null && title.isNotBlank()) {
+            ReplyStore.put(
+                ReplyStore.Replyable(sbn.key, sbn.packageName, appName, title, text, sbn.postTime, replyAction)
+            )
+        }
+
         val item = JSONObject().apply {
             put("key", sbn.key)
             put("package", sbn.packageName)
@@ -42,6 +50,7 @@ class NiaNotificationListener : NotificationListenerService() {
             put("text", text)
             put("category", n.category ?: "")
             put("time", sbn.postTime)
+            put("replyable", replyAction != null)
         }
 
         NotificationStore.add(this, item)

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'screens/home_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'services/push_service.dart';
+import 'services/settings.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await NiaSettings.load();
   runApp(const NiaApp());
   // Start push after the first frame so a missing Firebase config never blocks the app.
   PushService.init();
@@ -20,7 +23,7 @@ class NiaApp extends StatelessWidget {
       title: 'Nia',
       debugShowCheckedModeBanner: false,
       theme: NiaTheme.light,
-      home: const HomeScreen(),
+      home: NiaSettings.onboarded ? const HomeScreen() : const OnboardingScreen(),
     );
   }
 }

@@ -88,3 +88,55 @@ class DeviceBridge {
   static Future<void> showHeadsUp(String title, String body) =>
       _ch.invokeMethod('showHeadsUp', {'title': title, 'body': body});
 }
+
+/// Battery, apps, location, voice and chat replies.
+class Phone {
+  static const _ch = MethodChannel('nia/device');
+
+  static Future<Map<String, dynamic>> battery() async =>
+      jsonDecode(await _ch.invokeMethod<String>('battery') ?? '{}') as Map<String, dynamic>;
+
+  static Future<List<Map<String, dynamic>>> apps() async {
+    final list = jsonDecode(await _ch.invokeMethod<String>('listApps') ?? '[]') as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  /// Returns the app name that was opened, or null if nothing matched.
+  static Future<String?> openApp(String name) => _ch.invokeMethod<String>('openApp', {'name': name});
+
+  static Future<bool> openUrl(String url) async => await _ch.invokeMethod<bool>('openUrl', {'url': url}) ?? false;
+
+  static Future<bool> locationGranted() async => await _ch.invokeMethod<bool>('locationGranted') ?? false;
+  static Future<bool> requestLocation() async => await _ch.invokeMethod<bool>('requestLocation') ?? false;
+
+  static Future<(double, double)?> lastLocation() async {
+    final raw = await _ch.invokeMethod<String>('lastLocation');
+    if (raw == null) return null;
+    final j = jsonDecode(raw) as Map<String, dynamic>;
+    return ((j['lat'] as num).toDouble(), (j['lon'] as num).toDouble());
+  }
+
+  static Future<void> openAppSettings() => _ch.invokeMethod('openAppSettings');
+
+  /// Opens the phone's speech recognizer. Returns what the user said, or null.
+  static Future<String?> listen() async {
+    try {
+      return await _ch.invokeMethod<String>('listen');
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  static Future<void> speak(String text) => _ch.invokeMethod('speak', {'text': text});
+  static Future<void> stopSpeaking() => _ch.invokeMethod('stopSpeaking');
+
+  /// Chats Nia can answer (from WhatsApp/Telegram/SMS notifications with a reply box).
+  static Future<List<Map<String, dynamic>>> replyableChats() async {
+    final list = jsonDecode(await _ch.invokeMethod<String>('replyableChats') ?? '[]') as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  /// Sends [text] into the newest chat whose name contains [contact]. Returns the chat name, or null.
+  static Future<String?> reply({String? app, required String contact, required String text}) =>
+      _ch.invokeMethod<String>('reply', {'app': app, 'contact': contact, 'text': text});
+}

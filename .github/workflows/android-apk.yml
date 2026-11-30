@@ -18,7 +18,7 @@ on:
       versionName:
         description: "Version name, e.g. 2.0.0"
         required: false
-        default: "2.0.0"
+        default: "2.1.0"
 
 permissions:
   contents: write
@@ -102,11 +102,11 @@ jobs:
           NIA_KEYSTORE_FILE: nia.jks
         run: |
           ../scripts/ci_step.sh build flutter build apk --release \
-            --build-name="${{ inputs.versionName || '2.0.0' }}" \
+            --build-name="${{ inputs.versionName || '2.1.0' }}" \
             --build-number="${{ github.run_number }}" \
             --dart-define=NIA_API="${{ vars.NIA_API || 'https://nia-api.viarnex.com' }}"
           mkdir -p ../out
-          cp build/app/outputs/flutter-apk/app-release.apk "../out/nia-${{ inputs.versionName || '2.0.0' }}-${{ github.run_number }}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "../out/nia-${{ inputs.versionName || '2.1.0' }}-${{ github.run_number }}.apk"
 
       - name: Verify signature
         run: |
@@ -126,8 +126,8 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: nia-v${{ inputs.versionName || '2.0.0' }}-${{ github.run_number }}
-          name: Nia ${{ inputs.versionName || '2.0.0' }} (build ${{ github.run_number }})
+          tag_name: nia-v${{ inputs.versionName || '2.1.0' }}-${{ github.run_number }}
+          name: Nia ${{ inputs.versionName || '2.1.0' }} (build ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           files: out/*.apk
           body: Nia APK built from ${{ github.sha }} (${{ steps.sign.outputs.signed == 'true' && 'release-signed' || 'debug-signed test build' }}).
