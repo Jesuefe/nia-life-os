@@ -8,6 +8,7 @@ app/android/.gradle/
 app/android/local.properties
 app/android/key.properties
 *.jks
+!app/android/signing/nia-test.jks
 *.keystore
 app/android/app/google-services.json
 # Server

@@ -88,7 +88,11 @@ jobs:
             python3 ../scripts/patch_android.py android --sign
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::NIA_SIGNING_PASSPHRASE is not set; this APK is signed with a temporary debug key."
+            # Fixed, non-secret test key so test builds install over each other. Not for Play Store.
+            cp android/signing/nia-test.jks android/app/nia.jks
+            { echo "NIA_KEY_ALIAS=niatest"; echo "NIA_KEYSTORE_PASSWORD=niatest123"; echo "NIA_KEY_PASSWORD=niatest123"; } >> "$GITHUB_ENV"
+            python3 ../scripts/patch_android.py android --sign
+            echo "::notice::Signed with the Nia test key (set NIA_SIGNING_PASSPHRASE for the release key)."
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -130,4 +134,4 @@ jobs:
           name: Nia ${{ inputs.versionName || '2.1.0' }} (build ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           files: out/*.apk
-          body: Nia APK built from ${{ github.sha }} (${{ steps.sign.outputs.signed == 'true' && 'release-signed' || 'debug-signed test build' }}).
+          body: Nia APK built from ${{ github.sha }} (${{ steps.sign.outputs.signed == 'true' && 'release-signed' || 'test-key build' }}).
