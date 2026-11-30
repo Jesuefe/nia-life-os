@@ -62,8 +62,8 @@ class _SetupScreenState extends State<SetupScreen> {
           margin: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(children: [
             SwitchListTile(
-              title: const Text('Let Nia reply to chats'),
-              subtitle: const Text('WhatsApp, Telegram, SMS… using the reply box in their notifications'),
+              title: const Text('Let Nia send messages for me'),
+              subtitle: const Text('WhatsApp and SMS, including replies to chats'),
               value: NiaSettings.allowReplies,
               onChanged: (v) => setState(() {
                 NiaSettings.allowReplies = v;
@@ -72,7 +72,7 @@ class _SetupScreenState extends State<SetupScreen> {
             ),
             SwitchListTile(
               title: const Text('Send without asking me'),
-              subtitle: const Text('Off: Nia shows each reply and waits for you to tap Send'),
+              subtitle: const Text('Off: Nia types the message and you tap Send'),
               value: NiaSettings.autoSendReplies,
               onChanged: NiaSettings.allowReplies ? (v) => setState(() => NiaSettings.autoSendReplies = v) : null,
             ),
@@ -143,6 +143,7 @@ class PermissionList extends StatefulWidget {
 
 class _PermissionListState extends State<PermissionList> with WidgetsBindingObserver {
   bool _notif = false, _overlay = false, _location = false, _bubble = false;
+  bool _contacts = false, _access = false, _mic = false, _voice = false;
 
   @override
   void initState() {
@@ -167,7 +168,16 @@ class _PermissionListState extends State<PermissionList> with WidgetsBindingObse
     final o = await DeviceBridge.overlayGranted();
     final l = await Phone.locationGranted();
     final b = await DeviceBridge.bubbleVisible();
-    if (mounted) setState(() { _notif = n; _overlay = o; _location = l; _bubble = b; });
+    final c = await Control.has(Control.contactsPerm) && await Control.has(Control.callPerm);
+    final a = await Control.accessibilityEnabled();
+    final m = await Control.has(Control.micPerm);
+    final v = await Control.voiceRunning();
+    if (mounted) {
+      setState(() {
+        _notif = n; _overlay = o; _location = l; _bubble = b;
+        _contacts = c; _access = a; _mic = m; _voice = v;
+      });
+    }
   }
 
   Widget _row(IconData icon, String title, String sub, bool ok, VoidCallback onAllow, {bool restricted = false}) => ListTile(
@@ -203,10 +213,33 @@ class _PermissionListState extends State<PermissionList> with WidgetsBindingObse
         _row(Icons.layers_outlined, 'Pop up over apps', 'Pop-up cards and the floating bubble', _overlay,
             DeviceBridge.openOverlaySettings,
             restricted: true),
+        _row(Icons.call_outlined, 'Contacts & calls', '"Nia, call Mom", "message John"', _contacts, () async {
+          await Control.request([Control.contactsPerm, Control.callPerm]);
+          _refresh();
+        }),
+        _row(Icons.touch_app_outlined, 'Control the phone', 'Lets Nia tap Send, press Back/Home, read the screen', _access,
+            Control.openAccessibilitySettings,
+            restricted: true),
         _row(Icons.location_on_outlined, 'Location', 'Weather where you are', _location, () async {
           await Phone.requestLocation();
           _refresh();
         }),
+        SwitchListTile(
+          secondary: const Icon(Icons.record_voice_over_outlined, color: NiaColors.ink),
+          title: const Text('Hands-free: say "Nia…"'),
+          subtitle: const Text('Keeps listening in the background. Uses more battery.'),
+          value: _voice,
+          onChanged: (v) async {
+            if (v) {
+              if (!_mic) await Control.request([Control.micPerm]);
+              await Control.startVoice();
+            } else {
+              await Control.stopVoice();
+            }
+            await Future.delayed(const Duration(milliseconds: 400));
+            _refresh();
+          },
+        ),
         if (_overlay)
           SwitchListTile(
             secondary: const Icon(Icons.bubble_chart_outlined, color: NiaColors.ink),

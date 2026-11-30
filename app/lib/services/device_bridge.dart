@@ -140,3 +140,48 @@ class Phone {
   static Future<String?> reply({String? app, required String contact, required String text}) =>
       _ch.invokeMethod<String>('reply', {'app': app, 'contact': contact, 'text': text});
 }
+
+/// Calls, contacts, messaging, steering the phone and hands-free listening.
+class Control {
+  static const _ch = MethodChannel('nia/device');
+
+  static const contactsPerm = 'android.permission.READ_CONTACTS';
+  static const callPerm = 'android.permission.CALL_PHONE';
+  static const micPerm = 'android.permission.RECORD_AUDIO';
+
+  static Future<bool> has(String perm) async => await _ch.invokeMethod<bool>('hasPermission', {'perm': perm}) ?? false;
+  static Future<bool> request(List<String> perms) async =>
+      await _ch.invokeMethod<bool>('requestPermissions', {'perms': perms}) ?? false;
+
+  static Future<Map<String, dynamic>> _json(String method, Map<String, dynamic> args) async =>
+      jsonDecode(await _ch.invokeMethod<String>(method, args) ?? '{}') as Map<String, dynamic>;
+
+  static Future<List<dynamic>> findContacts(String q) async =>
+      jsonDecode(await _ch.invokeMethod<String>('findContacts', {'query': q}) ?? '[]') as List<dynamic>;
+  static Future<Map<String, dynamic>> call(String who) => _json('call', {'who': who});
+  static Future<Map<String, dynamic>> whatsapp(String who, String text, {bool autoSend = true}) =>
+      _json('whatsapp', {'who': who, 'text': text, 'autoSend': autoSend});
+  static Future<Map<String, dynamic>> sms(String who, String text) => _json('sms', {'who': who, 'text': text});
+
+  static Future<bool> accessibilityEnabled() async => await _ch.invokeMethod<bool>('accessibilityEnabled') ?? false;
+  static Future<void> openAccessibilitySettings() => _ch.invokeMethod('openAccessibilitySettings');
+  static Future<bool> globalAction(String action) async =>
+      await _ch.invokeMethod<bool>('globalAction', {'action': action}) ?? false;
+  static Future<bool> tapText(String text) async => await _ch.invokeMethod<bool>('tapText', {'text': text}) ?? false;
+  static Future<bool> typeText(String text) async => await _ch.invokeMethod<bool>('typeText', {'text': text}) ?? false;
+  static Future<List<dynamic>> screenText() async =>
+      jsonDecode(await _ch.invokeMethod<String>('screenText') ?? '[]') as List<dynamic>;
+
+  static Future<bool> voiceRunning() async => await _ch.invokeMethod<bool>('voiceRunning') ?? false;
+  static Future<bool> startVoice() async => await _ch.invokeMethod<bool>('startVoice') ?? false;
+  static Future<void> stopVoice() => _ch.invokeMethod('stopVoice');
+  static Future<String?> takeVoiceCommand() => _ch.invokeMethod<String>('takeVoiceCommand');
+
+  /// Commands heard by the "Nia" wake word while the app is running.
+  static void onVoiceCommand(void Function(String) handler) {
+    _ch.setMethodCallHandler((call) async {
+      if (call.method == 'voiceCommand' && call.arguments is String) handler(call.arguments as String);
+      return null;
+    });
+  }
+}

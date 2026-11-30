@@ -34,11 +34,22 @@ class _ChatScreenState extends State<ChatScreen> {
   ];
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    Control.onVoiceCommand((cmd) => _send(cmd, spoken: true));
+    Control.takeVoiceCommand().then((cmd) {
+      if (cmd != null && cmd.isNotEmpty) _send(cmd, spoken: true);
+    });
+  }
+
   static const _suggestions = [
     'What\'s my battery level?',
     'What\'s the weather today?',
     'Any new WhatsApp messages?',
     'Set a timer for 10 minutes',
+    'Call Mom',
+    'Send Mom a WhatsApp: I\'ll call you later',
     'Open YouTube',
     'Wake me at 6:30 tomorrow',
   ];
@@ -51,7 +62,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  Future<void> _send(String text) async {
+  Future<void> _send(String text, {bool spoken = false}) async {
     text = text.trim();
     if (text.isEmpty || _busy) return;
     setState(() {
@@ -75,13 +86,13 @@ class _ChatScreenState extends State<ChatScreen> {
       _msgs.add(reply);
       _busy = false;
     });
-    if (NiaSettings.voiceReplies) Phone.speak(reply.text);
+    if (NiaSettings.voiceReplies || spoken) Phone.speak(reply.text);
     _scrollDown();
   }
 
   Future<void> _listen() async {
     final heard = await Phone.listen();
-    if (heard != null && heard.trim().isNotEmpty) _send(heard);
+    if (heard != null && heard.trim().isNotEmpty) _send(heard, spoken: true);
   }
 
   Future<void> _confirmReply(_Msg m) async {

@@ -19,7 +19,12 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val REQ_SPEECH = 7101
         private const val REQ_LOCATION = 7102
+        private const val REQ_PERMS = 7103
     }
+
+    private var channel: MethodChannel? = null
+    private var pendingVoiceCommand: String? = null
+    private var pendingPerms: MethodChannel.Result? = null
 
     private var pendingSpeech: MethodChannel.Result? = null
     private var pendingLocation: MethodChannel.Result? = null
@@ -29,6 +34,14 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this) { status -> ttsReady = status == TextToSpeech.SUCCESS }
+        pendingVoiceCommand = intent?.getStringExtra(NiaVoiceService.EXTRA_COMMAND)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val cmd = intent.getStringExtra(NiaVoiceService.EXTRA_COMMAND) ?: return
+        val ch = channel
+        if (ch != null) { ch.invokeMethod("voiceCommand", cmd) } else { pendingVoiceCommand = cmd }
     }
 
     override fun onDestroy() {
@@ -49,6 +62,10 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_PERMS) {
+            pendingPerms?.success(grantResults.isNotEmpty() && grantResults.all { it == android.content.pm.PackageManager.PERMISSION_GRANTED })
+            pendingPerms = null
+        }
         if (requestCode == REQ_LOCATION) {
             pendingLocation?.success(DeviceInfo.hasLocationPermission(this))
             pendingLocation = null
@@ -64,7 +81,9 @@ class MainActivity : FlutterActivity() {
             override fun onCancel(arguments: Any?) { NotificationStore.sink = null }
         })
 
-        MethodChannel(messenger, "nia/device").setMethodCallHandler { call, result ->
+        val ch = MethodChannel(messenger, "nia/device")
+        channel = ch
+        ch.setMethodCallHandler { call, result ->
             when (call.method) {
                 // ---- 1. Notification access ----
                 "notificationAccessGranted" -> result.success(notificationAccessGranted())
@@ -210,6 +229,46 @@ class MainActivity : FlutterActivity() {
                         call.argument<String>("text") ?: ""
                     )
                 )
+
+                // ---- Calls, contacts, WhatsApp ----
+                "hasPermission" -> result.success(Comms.has(this, call.argument<String>("perm") ?: ""))
+                "requestPermissions" -> {
+                    val perms = call.argument<List<String>>("perms") ?: emptyList()
+                    val missing = perms.filter { !Comms.has(this, it) }
+                    if (missing.isEmpty() || Build.VERSION.SDK_INT < 23) result.success(true) else {
+                        pendingPerms?.success(false)
+                        pendingPerms = result
+                        requestPermissions(missing.toTypedArray(), REQ_PERMS)
+                    }
+                }
+                "findContacts" -> result.success(Comms.findContacts(this, call.argument<String>("query") ?: "").toString())
+                "call" -> result.success(Comms.call(this, call.argument<String>("who") ?: "").toString())
+                "whatsapp" -> result.success(
+                    Comms.whatsapp(this, call.argument<String>("who") ?: "", call.argument<String>("text") ?: "",
+                        call.argument<Boolean>("autoSend") ?: true).toString()
+                )
+                "sms" -> result.success(Comms.sms(this, call.argument<String>("who") ?: "", call.argument<String>("text") ?: "").toString())
+
+                // ---- Steering (accessibility) ----
+                "accessibilityEnabled" -> result.success(NiaAccessibilityService.isEnabled(this))
+                "openAccessibilitySettings" -> {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    result.success(true)
+                }
+                "globalAction" -> result.success(NiaAccessibilityService.global(call.argument<String>("action") ?: ""))
+                "tapText" -> result.success(NiaAccessibilityService.tapText(call.argument<String>("text") ?: ""))
+                "typeText" -> result.success(NiaAccessibilityService.typeText(call.argument<String>("text") ?: ""))
+                "screenText" -> result.success(org.json.JSONArray(NiaAccessibilityService.screenText()).toString())
+
+                // ---- Hands-free ----
+                "voiceRunning" -> result.success(NiaVoiceService.running)
+                "startVoice" -> {
+                    if (!Comms.has(this, android.Manifest.permission.RECORD_AUDIO)) result.success(false) else {
+                        NiaVoiceService.start(this); result.success(true)
+                    }
+                }
+                "stopVoice" -> { NiaVoiceService.stop(this); result.success(true) }
+                "takeVoiceCommand" -> { result.success(pendingVoiceCommand); pendingVoiceCommand = null }
 
                 else -> result.notImplemented()
             }

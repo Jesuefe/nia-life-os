@@ -54,10 +54,21 @@ Available actions (use exact type names; omit "actions" or use [] when none):
 - {"type":"popup","title":"...","body":"..."}  (card over the screen)
 - {"type":"bubble","on":true}
 - {"type":"list_apps"}
+- {"type":"call","who":"Mom"}                               (name from contacts, or a number)
+- {"type":"send_whatsapp","contact":"Mom","text":"I'll be home at 7"}   (opens her chat, types it, taps Send)
+- {"type":"send_sms","contact":"Mom","text":"..."}
+- {"type":"find_contact","query":"John"}                    (returns names + numbers)
+- {"type":"phone_action","action":"back|home|recents|notifications|quick_settings|lock|screenshot"}
+- {"type":"tap","text":"label of the button/item on screen"}
+- {"type":"type_text","text":"..."}                         (into the focused field)
+- {"type":"read_screen"}                                    (visible text on screen)
 
 Rules:
 - Actions that FETCH data (get_weather, read_notifications, list_chats, list_apps) return results to you in the
   next message as "TOOL_RESULTS". When you fetch, keep "say" empty; answer after you see the results.
+- To message someone who has NOT just written to you, use send_whatsapp / send_sms (by contact name).
+  reply_message is only for chats from list_chats. "Text/message X" with no app named = send_whatsapp.
+- To steer other apps: open_app, then read_screen to see it, then tap / type_text, step by step.
 - For reply_message, the contact must match a chat from list_chats. If unsure who, call list_chats first.
   Write the reply in the user's voice, not as Nia. Never reply unless the user asked you to.
 - Summarise notifications/messages briefly: who, what, anything urgent.
@@ -169,6 +180,46 @@ Rules:
             return sentTo == null ? {'error': 'no replyable chat matches'} : null;
           }
           return reply;
+        case 'call':
+          if (!await Control.has(Control.contactsPerm)) await Control.request([Control.contactsPerm, Control.callPerm]);
+          final r = await Control.call(a['who']?.toString() ?? '');
+          done.add(r['ok'] == true ? '📞 Calling ${r['name']}' : '⚠️ ${r['error']}');
+          return r['ok'] == true ? null : r;
+        case 'send_whatsapp':
+        case 'send_sms':
+          if (!NiaSettings.allowReplies) {
+            return {'error': 'Sending messages is disabled. Ask the user to enable "Let Nia send messages" in Setup.'};
+          }
+          if (!await Control.has(Control.contactsPerm)) await Control.request([Control.contactsPerm]);
+          final who = a['contact']?.toString() ?? '';
+          final text = a['text']?.toString() ?? '';
+          final r = a['type'] == 'send_sms'
+              ? await Control.sms(who, text)
+              : await Control.whatsapp(who, text, autoSend: NiaSettings.autoSendReplies);
+          if (r['ok'] == true) {
+            done.add(r['autoSend'] == true ? '💬 Sent to ${r['name']}' : '💬 Message ready for ${r['name']}, tap Send');
+            return null;
+          }
+          done.add('⚠️ ${r['error']}');
+          return r;
+        case 'find_contact':
+          if (!await Control.has(Control.contactsPerm)) await Control.request([Control.contactsPerm]);
+          return await Control.findContacts(a['query']?.toString() ?? '');
+        case 'phone_action':
+        case 'tap':
+        case 'type_text':
+        case 'read_screen':
+          if (!await Control.accessibilityEnabled()) {
+            return {'error': 'Accessibility for Nia is off. Tell the user to turn on "Control the phone" in Setup.'};
+          }
+          if (a['type'] == 'read_screen') return await Control.screenText();
+          final ok = a['type'] == 'phone_action'
+              ? await Control.globalAction(a['action']?.toString() ?? '')
+              : a['type'] == 'tap'
+                  ? await Control.tapText(a['text']?.toString() ?? '')
+                  : await Control.typeText(a['text']?.toString() ?? '');
+          await Future.delayed(const Duration(milliseconds: 700)); // let the screen update
+          return {'ok': ok};
         case 'popup':
           await DeviceBridge.popup(a['title']?.toString() ?? 'Nia', a['body']?.toString() ?? '');
           done.add('🪟 Pop-up shown');

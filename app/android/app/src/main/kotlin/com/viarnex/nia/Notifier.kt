@@ -61,6 +61,15 @@ object Notifier {
         nm.notify(id, n)
     }
 
+    fun voiceNotification(context: Context): Notification =
+        builder(context, CHANNEL_BUBBLE)
+            .setSmallIcon(context.applicationInfo.icon)
+            .setContentTitle("Nia is listening")
+            .setContentText("Say \"Nia\" followed by what you need")
+            .setOngoing(true)
+            .setContentIntent(openAppIntent(context))
+            .build()
+
     fun bubbleNotification(context: Context): Notification =
         builder(context, CHANNEL_BUBBLE)
             .setSmallIcon(context.applicationInfo.icon)
