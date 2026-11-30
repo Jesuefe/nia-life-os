@@ -105,10 +105,14 @@ jobs:
         env:
           NIA_KEYSTORE_FILE: nia.jks
         run: |
-          ../scripts/ci_step.sh build flutter build apk --release \
+          for attempt in 1 2 3; do
+            ../scripts/ci_step.sh build flutter build apk --release \
             --build-name="${{ inputs.versionName || '2.2.0' }}" \
             --build-number="${{ github.run_number }}" \
-            --dart-define=NIA_API="${{ vars.NIA_API || 'https://nia-api.viarnex.com' }}"
+            --dart-define=NIA_API="${{ vars.NIA_API || 'https://nia-api.viarnex.com' }}" && break
+            [ "$attempt" = 3 ] && exit 1
+            echo "Build attempt $attempt failed (often a Gradle network blip); retrying in 20s"; sleep 20
+          done
           mkdir -p ../out
           cp build/app/outputs/flutter-apk/app-release.apk "../out/nia-${{ inputs.versionName || '2.2.0' }}-${{ github.run_number }}.apk"
 
