@@ -124,11 +124,10 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub release
-        if: steps.sign.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nia-v${{ inputs.versionName || '2.0.0' }}-${{ github.run_number }}
           name: Nia ${{ inputs.versionName || '2.0.0' }} (build ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           files: out/*.apk
-          body: Signed Nia APK built from ${{ github.sha }}.
+          body: Nia APK built from ${{ github.sha }} (${{ steps.sign.outputs.signed == 'true' && 'release-signed' || 'debug-signed test build' }}).
