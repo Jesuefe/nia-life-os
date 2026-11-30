@@ -34,9 +34,9 @@ jobs:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -48,10 +48,10 @@ jobs:
 
       - name: Generate platform files (keeps our own files)
         run: |
-          flutter create --org com.viarnex --project-name nia --platforms android --no-pub .
+          ../scripts/ci_step.sh create flutter create --org com.viarnex --project-name nia --platforms android --no-pub .
           # Make sure flutter create did not replace Nia's native code
-          grep -q NiaNotificationListener android/app/src/main/AndroidManifest.xml
-          grep -q configureFlutterEngine android/app/src/main/kotlin/com/viarnex/nia/MainActivity.kt
+          grep -q NiaNotificationListener android/app/src/main/AndroidManifest.xml || { echo "::error::flutter create replaced AndroidManifest.xml"; exit 1; }
+          grep -q configureFlutterEngine android/app/src/main/kotlin/com/viarnex/nia/MainActivity.kt || { echo "::error::flutter create replaced MainActivity.kt"; ls -R android/app/src/main; exit 1; }
           ls android/app/src/main/kotlin/com/viarnex/nia/
 
       - name: Firebase config
@@ -91,16 +91,16 @@ jobs:
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - run: flutter pub get
+      - run: ../scripts/ci_step.sh pub-get flutter pub get
 
       - name: Analyze
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        run: ../scripts/ci_step.sh analyze flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build APK
         env:
           NIA_KEYSTORE_FILE: nia.jks
         run: |
-          flutter build apk --release \
+          ../scripts/ci_step.sh build flutter build apk --release \
             --build-name="${{ inputs.versionName || '2.0.0' }}" \
             --build-number="${{ github.run_number }}" \
             --dart-define=NIA_API="${{ vars.NIA_API || 'https://nia-api.viarnex.com' }}"
