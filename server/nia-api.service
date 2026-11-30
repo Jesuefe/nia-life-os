@@ -1,0 +1,13 @@
+[Unit]
+Description=Nia API
+After=network.target postgresql.service
+
+[Service]
+WorkingDirectory=/opt/nia/server
+EnvironmentFile=/opt/nia/server/.env
+ExecStart=/usr/bin/node src/index.js
+Restart=always
+User=www-data
+
+[Install]
+WantedBy=multi-user.target
